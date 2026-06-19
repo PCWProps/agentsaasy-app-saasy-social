@@ -1,0 +1,22 @@
+{
+  "name": "saasy-social",
+  "version": "1.0.0",
+  "description": "- Social execution surface (campaign boards, blog curation, social analytics).",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@zapier/zapier-sdk": "^0.74.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "@zapier/zapier-sdk-cli": "^0.57.1",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3"
+  }
+}

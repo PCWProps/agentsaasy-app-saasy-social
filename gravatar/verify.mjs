@@ -5,7 +5,7 @@ import worker, { GravatarGrant } from "./worker.mjs";
 function fixture() {
   const spaces = new Map();
   const env = {
-    SOCIAL_ORIGIN: "https://agentsaasy.com", GRAVATAR_CLIENT_ID: "fixture",
+    SOCIAL_ORIGIN: "https://app.agentsaasy.com", GRAVATAR_CLIENT_ID: "fixture",
     GRAVATAR_CLIENT_SECRET: "server-only", GRAVATAR_REDIRECT_URI: "https://gateway.test/callback",
     GRAVATAR_TOKEN_KEY: btoa("0".repeat(32)),
     GRANTS: {
@@ -47,7 +47,7 @@ test("callback requires one state and code, sends no reflected payload or tokens
   assert.match(res.headers.get("content-security-policy"), /frame-ancestors 'none'/);
   const html = await res.text();
   assert.doesNotMatch(html, /example-code|server-only/);
-  assert.match(html, /https:\/\/agentsaasy.com/);
+  assert.match(html, /https:\/\/app.agentsaasy.com/);
 });
 
 test("isolates, encrypts and unlinks a grant and limits the PATCH payload", async t => {
@@ -97,4 +97,31 @@ test("denies missing or pending identity, expired state and provider errors", as
   assert.equal(res.status,400);
   assert.doesNotMatch(await res.text(), /sensitive/);
   assert.equal(provider.mock.callCount(),1);
+});
+
+test("handles contact visibility and scoped avatar operations without arbitrary forwarding", async t => {
+  const {call,start} = fixture();
+  const hash = "f".repeat(64);
+  const send = t.mock.method(globalThis,"fetch",async (url,init) => {
+    if (url.endsWith("/token")) return Response.json({access_token:"grant"});
+    assert.equal(init.headers.authorization,"Bearer grant");
+    assert.ok(url.startsWith("https://api.gravatar.com/v3/me/"));
+    if (url.includes("associated-email")) return Response.json({associated:true});
+    if (url.endsWith("/email") || init.method === "DELETE") return new Response(null,{status:204});
+    if (url.endsWith("/profile")) return Response.json({section_visibility:{hidden_contact_info:true},sensitive:"hidden"});
+    if (init.method === "GET") return Response.json([{image_id:"abc", extra:true}]);
+    return Response.json({image_id:"abc",rating:"G",extra:true});
+  });
+  await call("/complete","POST",await start());
+  assert.deepEqual(await (await call("/profile","PATCH",{hidden_contact_info:true})).json(),{section_visibility:{hidden_contact_info:true}});
+  assert.equal((await call("/profile","PATCH",{hidden_contact_info:"false"})).status,400);
+  assert.deepEqual(await (await call("/avatars")).json(),[{image_id:"abc"}]);
+  assert.equal((await call("/avatars/abc","PATCH",{rating:"bad"})).status,400);
+  assert.equal((await call("/avatars/abc","PATCH",{rating:"G",alt_text:"Profile"})).status,200);
+  assert.equal((await call("/avatars","POST",{data:"no"})).status,415);
+  assert.equal((await call("/associated-email?email_hash="+hash)).status,200);
+  assert.equal((await call("/avatars/abc/email","POST",{email_hash:hash})).status,204);
+  assert.equal((await call("/avatars/abc","DELETE")).status,204);
+  assert.equal((await call("/other")).status,404);
+  assert.equal(send.mock.callCount(),7);
 });

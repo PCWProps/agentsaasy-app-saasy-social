@@ -4,7 +4,7 @@
   "description": "- Social execution surface (campaign boards, blog curation, social analytics).",
   "main": "index.js",
   "scripts": {
-    "test": "node --check gravatar/editor.mjs && node --test gravatar/verify.mjs"
+    "test": "node --check gravatar/editor.mjs && node --check gravatar/app/client.mjs && node --check gravatar/app/host.mjs && node --test gravatar/verify.mjs gravatar/app/verify.mjs"
   },
   "keywords": [],
   "author": "",

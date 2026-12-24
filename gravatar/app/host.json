@@ -1,0 +1,11 @@
+{
+  "name":"agentsaasy-social-web-development",
+  "main_module":"host.mjs",
+  "compatibility_date":"2026-07-12",
+  "keep_bindings":["secret_text"],
+  "bindings":[
+    {"type":"service","name":"AUTH","service":"pcw-auth-development"},
+    {"type":"service","name":"GATEWAY","service":"pcw-api-gateway-development"},
+    {"type":"service","name":"ASK","service":"ask-saasy-development"}
+  ]
+}

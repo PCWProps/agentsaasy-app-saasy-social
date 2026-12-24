@@ -4,8 +4,8 @@
   "compatibility_date": "2026-07-12",
   "bindings": [
     {"type":"plain_text","name":"GRAVATAR_CLIENT_ID","text":"156747"},
-    {"type":"plain_text","name":"GRAVATAR_REDIRECT_URI","text":"https://pcw-api-gateway-development.pcwprops.workers.dev/v1/agentsaasy/social/gravatar/callback"},
-    {"type":"plain_text","name":"SOCIAL_ORIGIN","text":"https://agentsaasy.com"},
+    {"type":"plain_text","name":"GRAVATAR_REDIRECT_URI","text":"https://app.agentsaasy.com/social/gravatar/callback"},
+    {"type":"plain_text","name":"SOCIAL_ORIGIN","text":"https://app.agentsaasy.com"},
     {"type":"durable_object_namespace","name":"GRANTS","class_name":"GravatarGrant"}
   ],
   "keep_bindings": ["secret_text"]

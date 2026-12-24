@@ -1,30 +1,29 @@
-# SaaSy Social · Gravatar (development)
+# Gravatar in SaaSy Social
 
-The gateway routes to a separate private Cloudflare Worker. The gateway bundle contains no provider code or credentials. The agent-facing [v3 reference](https://docs.gravatar.com/guides/llms-txt/), [OAuth guide](https://docs.gravatar.com/api/oauth/) and [live schema](https://api.gravatar.com/v3/openapi) describe the upstream API.
+The [development editor](https://app.agentsaasy.com/social/gravatar) uses the Agent SaaSy wordmark, video and Ask SaaSy character. The module name is text. The launcher in editor.mjs needs only a container. The marketing site has no callback or application session.
 
-## Browser integration
+## Supported operations
 
-Import `mountGravatarEditor` from `editor.mjs` in the authenticated settings view on https://agentsaasy.com. Pass the container element and a function returning the current **platform** bearer token. Call the returned cleanup function on sign-out, workspace change or unmount. The page must allow popups to retain their opener. No application shell or sign-in flow is provided by this package.
-
-The host needs an active tenant, workspace and user membership with `social:gravatar:manage`. Neither the gateway nor this package grants permissions. OAuth does not replace PCW authentication.
-
-## Routes
-
-Base URL is https://pcw-api-gateway-development.pcwprops.workers.dev/v1/agentsaasy/social/gravatar. Only the exact GET callback is public. Preflight is restricted to the registered origin. Every authenticated call uses the current platform session. The private Worker receives only trusted gateway identity and payload metadata.
-
-| Method | Path | Behavior |
+| Section | In SaaSy Social | Continue on Gravatar |
 | --- | --- | --- |
-| POST | /connect | Issue a five-minute state bound to this session and return a consent URL |
-| GET | /callback | Send the code and state to the registered opener, then close |
-| POST | /complete | Consume matching state once and exchange the code server-side |
-| GET | /profile | Return the supported name, bio, location, work and pronunciation fields |
-| PATCH | /profile | Send only changed string fields to Gravatar. Empty strings clear fields |
-| DELETE | /connection | Delete local state and encrypted token. Users can revoke consent at WordPress.com |
+| About | Edit display and personal names, bio, work, location, pronouns, pronunciation, email, cell and contact visibility | Additional contact fields |
+| Avatars | Upload PNG or JPEG up to 5 MiB, edit alt text and rating, check verified address, assign or delete | Manage account emails |
+| Verified accounts, links, interests, photos, wallet, design | Inspect returned data, header and background value | Verify or modify content, gallery, theme and payment details |
+| Email signature, Card & QR | Copy a local plain-text signature, copy profile link, preview QR | Customize published versions |
+| AI profile, smart redirects, account settings | Section links and local disconnect | Manage account, redirects, AI settings and domain |
 
-Each tenant/workspace/user tuple has an isolated SQLite Durable Object. The grant is sealed with AES-GCM and bound to that object. The editor never receives the provider token. The app API key cannot replace user consent. Avatar uploads, contacts and bulk sync are outside this profile editor.
+Each section is a child of /social/gravatar. Browser navigation preserves the pending profile draft in memory. The preview omits sections marked hidden. Ask SaaSy uses the selected section and question. Name, role, company and bio require a per-question opt-in. Applying a suggestion never saves it.
 
-## Deployment and rollback
+See the [Gravatar API schema](https://api.gravatar.com/v3/openapi) and [OAuth guide](https://docs.gravatar.com/api/oauth/). Provider-owned settings open in a separate tab. Return and refresh after edits.
 
-Run `npm test` at the repository root. Deploy `worker.mjs` separately with the Cloudflare Scripts API using the multipart metadata in `development.json` (the name is the script path parameter). On first provision include migration v1 with new_sqlite_classes containing GravatarGrant. Keep workers.dev, previews and public routes disabled on that Worker. Preserve secret bindings. Set GRAVATAR_CLIENT_SECRET from the development secret manager and a distinct random 32-byte base64 GRAVATAR_TOKEN_KEY as Worker secrets. Do not regenerate the latter on redeploy. Losing that key requires users to reconnect.
+## Login and service boundary
 
-Deploy auth before the gateway. Verify the discovery namespace and expect 400 for a missing callback state, 401 for anonymous profile access and 403 for missing permission. Roll back the gateway binding first and restore the previous Worker version without deleting grants. Production requires separate configuration and a registered callback.
+Cloudflare Access protects the editor path and all children. The host exchanges the Access assertion through AUTH and requires an active membership with social:gravatar:manage. The platform session is encrypted in an assertion-bound, Secure, HttpOnly cookie. Social does not issue identity or assign permissions.
+
+The editor begins WordPress.com consent by POSTing to api/connect. It checks the returned state on /social/gravatar/callback and removes the query string. A matching one-time state and platform session are required within five minutes for api/complete. The gateway callback remains for compatibility. The gateway validates permissions before forwarding to the private connector. A separate SQLite Durable Object per tenant, workspace and user encrypts its OAuth grant. Disconnect deletes the local grant. Provider consent can be withdrawn at WordPress.com.
+
+## Deployment
+
+Run npm test at the repository root. Deploy development.json as Scripts API metadata with name as the script identifier and worker.mjs as the ES module. Initial provisioning requires a v1 SQLite migration for GravatarGrant. Set GRAVATAR_CLIENT_SECRET via the development secret manager and GRAVATAR_TOKEN_KEY to a separate random 32-byte base64 secret. Preserve the key across deploys or users must reconnect.
+
+Deploy auth, API gateway and the private Ask SaaSy service before the host. Use app/host.json with app/host.mjs and three text modules named index.html, style.css and client.txt (from client.mjs). Preserve the host SESSION_KEY secret, a separate random 32-byte base64 value. Keep workers.dev and previews disabled. Bind only the HTTPS routes for the exact editor and its slash wildcard under app.agentsaasy.com. Do not claim the whole hostname. Include the Access application and an approved development membership before testing consent. Restore prior versions in reverse order without deleting grants or altering unrelated routes.

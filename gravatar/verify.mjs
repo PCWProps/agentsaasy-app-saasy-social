@@ -47,7 +47,7 @@ test("callback requires one state and code, sends no reflected payload or tokens
   assert.match(res.headers.get("content-security-policy"), /frame-ancestors 'none'/);
   const html = await res.text();
   assert.doesNotMatch(html, /example-code|server-only/);
-  assert.match(html, /https:\/\/app.agentsaasy.com/);
+  assert.ok(html.includes('}, "https://app.agentsaasy.com");'));
 });
 
 test("isolates, encrypts and unlinks a grant and limits the PATCH payload", async t => {

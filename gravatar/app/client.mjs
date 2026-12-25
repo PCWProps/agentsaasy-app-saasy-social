@@ -38,8 +38,10 @@ async function api(path,method="GET",data){
   if(res.status===409 && path==="profile" && method==="GET")return null;
   if(!res.ok){
     const code=result?.error?.code||result?.error;
-    const message=({membership_required:"You are signed in. This workspace still needs Gravatar editing permission.",invalid_or_expired_state:"The sign-in link expired. Please reconnect Gravatar.",connect_gravatar:"Reconnect Gravatar to continue.",rate_limit:"Please wait a minute before asking again."})[code];
-    throw new Error(message||({400:"Review the fields and try again.",401:"Your session expired. Refresh the page to sign in again.",403:"Your account does not have permission for this action.",413:"This upload is too large.",429:"Too many requests. Wait a minute and try again.",502:"Gravatar could not complete your request."})[res.status]||"The service is unavailable. Please try again.");
+    const message=({membership_required:"You are signed in. This workspace needs a paid SaaSy Social add-on and Gravatar editing permission.",invalid_or_expired_state:"The sign-in link expired. Please reconnect Gravatar.",connect_gravatar:"Reconnect Gravatar to continue.",rate_limit:"Please wait a minute before asking again."})[code];
+    const error=new Error(message||({400:"Review the fields and try again.",401:"Your session expired. Refresh the page to sign in again.",403:"Your account does not have permission for this action.",413:"This upload is too large.",429:"Too many requests. Wait a minute and try again.",502:"Gravatar could not complete your request."})[res.status]||"The service is unavailable. Please try again.");
+    error.status=res.status;
+    throw error;
   }
   return result;
 }
@@ -48,11 +50,25 @@ async function run(task){
   busy=true;document.body.setAttribute("aria-busy","true");
   try{await task()}catch(e){toast(e.message)}finally{busy=false;document.body.removeAttribute("aria-busy")}
 }
+function dockMenu(right){
+  document.body.classList.toggle("menuRight",right);
+  const pin=$("#pinNav");
+  pin.setAttribute("aria-pressed",String(right));
+  pin.textContent=right?"← Move left":"Pin right →";
+}
 function nav(){
   document.title=title()+" · Gravatar · SaaSy Social";
-  $("#nav").innerHTML='<h2>Gravatar</h2>'+sections.map(([id,label,n],i)=>
+  $("#nav").innerHTML='<div class="navTitle"><h2>Gravatar</h2><button id="pinNav" type="button" aria-pressed="false">Pin right →</button></div>'+sections.map(([id,label,n],i)=>
     (i===0?'<small>Profile</small>':i===7?'<small>Presence</small>':i===12?'<hr>':'')+
     '<a href="'+route(id)+'" data-page="'+id+'" '+(page===id?'aria-current="page"':'')+'>'+icon(n)+label+'</a>').join("");
+  let right=document.body.classList.contains("menuRight");
+  try {right=localStorage.getItem("saasy.social.nav")==="right"}catch{}
+  dockMenu(right);
+  $("#pinNav").onclick=()=>{
+    const next=!document.body.classList.contains("menuRight");
+    dockMenu(next);
+    try {localStorage.setItem("saasy.social.nav",next?"right":"left")}catch{}
+  };
   $("#nav").classList.remove("expanded");$("#menu").setAttribute("aria-expanded","false");
 }
 function go(p){
@@ -76,8 +92,15 @@ function profileCard(){
     '<div class="profileBody">'+(img(profile.avatar_url)?'<img class="portrait" src="'+img(profile.avatar_url)+'" alt="'+esc(profile.avatar_alt_text)+'">':'<div class="portrait fallback">'+icon("circle-user-round")+'</div>')+
     '<small>'+(dirty()?"Draft preview":"Profile preview")+'</small><h3>'+esc(draft.display_name||"Your name")+'</h3><p>'+esc([draft.job_title,draft.company].filter(Boolean).join(" · "))+'</p><p>'+esc([draft.pronouns,draft.location].filter(Boolean).join(" · "))+'</p><p class="bio">'+esc(draft.description)+'</p>'+outbound(profile.profile_url,"View public profile")+previewSections()+'</div></div>';
 }
+function socialScene(){
+  const signals=["heart","badge-check","images","circle-user-round","link","id-card"];
+  return '<figure class="scene" aria-hidden="true"><div class="sky"></div><div class="orbit">'+
+    '<div class="beam"></div><div class="beam cross"></div><div class="platform"></div>'+
+    '<img class="robot" src="'+base+'/assets/social.webp" alt="">'+
+    signals.map(n=>'<span class="signal">'+icon(n)+'</span>').join("")+'</div></figure>';
+}
 function connectCard(){
-  return '<article class="intro panel"><div><small>Gravatar &nbsp; / &nbsp; Setup</small><h1>Connect your<br>Gravatar profile</h1><p>Manage your public bio, profile photos and contact details from SaaSy Social.</p><button class="primary" id="connect">'+icon("link-2")+'Connect Gravatar</button><p class="caption">You’ll sign in with WordPress.com and choose whether to allow access.</p></div><video muted autoplay playsinline loop aria-label="Agent SaaSy robot" src="'+base+'/assets/hero.webm"></video><button id="motion">Pause</button></article>';
+  return '<article class="intro panel"><div><small>Gravatar &nbsp; / &nbsp; Setup</small><h1>Connect your<br>Gravatar profile</h1><p>Manage your public bio, profile photos and contact details from SaaSy Social.</p><button class="primary" id="connect">'+icon("link-2")+'Connect Gravatar</button><p class="caption">You’ll sign in with WordPress.com and choose whether to allow access.</p></div>'+socialScene()+'<button id="motion">Pause</button></article>';
 }
 function about(){
   let fields=Object.entries(names).map(([key,label])=>{
@@ -163,9 +186,13 @@ function render(){
     })};
   }
   if($("#motion")){
-    const video=$("video");video.muted=true;
-    if(matchMedia("(prefers-reduced-motion: reduce)").matches){video.autoplay=false;video.pause();$("#motion").textContent="Play"}
-    $("#motion").onclick=()=>{if(video.paused){video.play();$("#motion").textContent="Pause"}else{video.pause();$("#motion").textContent="Play"}};
+    const scene=$(".scene");
+    const setPaused=value=>{
+      scene.classList.toggle("paused",value);
+      $("#motion").textContent=value?"Play":"Pause";
+    };
+    setPaused(matchMedia("(prefers-reduced-motion: reduce)").matches);
+    $("#motion").onclick=()=>setPaused(!scene.classList.contains("paused"));
   }
   if(profile&&page==="avatars"){
     targetHash="";
@@ -226,6 +253,7 @@ async function boot(){
   nav();
   try{
     await api("session","POST");
+    $("#nav").hidden=false;$("#assistant").hidden=false;$("#menu").hidden=false;
     if(callback){
       const pending=sessionStorage.getItem("saasy.gravatar.state");sessionStorage.removeItem("saasy.gravatar.state");
       if(!pending||params.get("state")!==pending||params.getAll("state").length!==1||params.getAll("code").length!==1||params.has("error"))toast("Connection canceled or expired. Try connecting again.");
@@ -233,7 +261,13 @@ async function boot(){
     }
     load(await api("profile"));render();
   }catch(e){
-    load(null);render();alertUser(e.message);
+    load(null);
+    if(e.status===403){
+      $("#state").textContent="Access required";
+      $("#workspace").innerHTML='<article class="panel box"><h1>Social access required</h1><p>Ask your workspace administrator to confirm the Social add-on and your Gravatar editing permission.</p></article>';
+      $("#nav").hidden=true;$("#assistant").hidden=true;$("#menu").hidden=true;
+    }else render();
+    alertUser(e.message);
   }
 }
 openAsk=mountAsk({root:$("#assistant"),base,request:data=>api("ask","POST",data),profile:()=>profile?draft:null,section:title,apply:bio=>{

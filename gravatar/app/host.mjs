@@ -4,7 +4,7 @@ import editor from "./client.txt";
 const base="/social/gravatar", origin="https://app.agentsaasy.com";
 const pages=new Set(["","about","avatars","verified-accounts","wallet","links","interests","photos","email-signature","ai-profile","smart-redirects","card","design","settings","callback"]);
 const security={
-  "content-security-policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://gravatar.com https://*.gravatar.com https://*.wp.com blob:; media-src 'self'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
+  "content-security-policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://gravatar.com https://*.gravatar.com https://*.wp.com blob:; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
   "referrer-policy":"no-referrer","x-content-type-options":"nosniff","cache-control":"no-store"
 };
 function reply(data,status=200,headers={}) {
@@ -80,7 +80,7 @@ export default {
       if(pages.has(path))return reply(html,200,{"content-type":"text/html; charset=utf-8"});
       if(path==="app.js")return reply(editor,200,{"content-type":"text/javascript; charset=utf-8"});
       if(path==="style.css")return reply(css,200,{"content-type":"text/css; charset=utf-8"});
-      if(/^assets\/(hero\.webm|head\.webp|guide\.webp|brand\.webp|widget\.js)$/.test(path)){
+      if(/^assets\/(social\.webp|head\.webp|guide\.webp|brand\.webp|widget\.js)$/.test(path)){
         return env.ASK.fetch("https://assistant.internal/"+path.substring(7));
       }
       return fail(404,"page_not_found");

@@ -40,3 +40,11 @@ test("uses introspected identity for Ask and sends no browser credentials",async
   assert.equal((await ask(8193)).status,413);
   assert.deepEqual(await (await ask(20)).json(),{"content-type":"application/json","x-saasy-principal":"member"});
 });
+test("denied members get no session, Ask access or payment bypass",async()=>{
+  const env={SESSION_KEY:btoa("2".repeat(32)),AUTH:{fetch:async()=>new Response(null,{status:403})}};
+  const session=await call(base+"/api/session",env,"POST");
+  assert.equal(session.status,403);
+  assert.equal(session.headers.has("set-cookie"),false);
+  assert.equal((await call(base+"/api/ask",env,"POST",{"x-tenant-id":"paid"})).status,401);
+  assert.equal((await call(base+"/assets/hero.webm",env)).status,404);
+});
